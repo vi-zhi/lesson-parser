@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI 教案解析平台</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; background: #f5f7fa; color: #333; }
+
+        /* Header */
+        .header { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: #fff; padding: 20px 32px; box-shadow: 0 2px 8px rgba(0,0,0,.15); }
+        .header h1 { font-size: 22px; font-weight: 600; }
+        .header p { font-size: 13px; opacity: .85; margin-top: 4px; }
+
+        /* Container */
+        .container { max-width: 1100px; margin: 24px auto; padding: 0 16px; }
+
+        /* Cards */
+        .card { background: #fff; border-radius: 8px; box-shadow: 0 1px 4px rgba(0,0,0,.08); padding: 24px; margin-bottom: 20px; }
+        .card-title { font-size: 16px; font-weight: 600; margin-bottom: 16px; padding-bottom: 10px; border-bottom: 1px solid #eee; display: flex; align-items: center; gap: 8px; }
+        .card-title .icon { font-size: 18px; }
+
+        /* Upload area */
+        .upload-area { border: 2px dashed #d0d5dd; border-radius: 8px; padding: 32px; text-align: center; cursor: pointer; transition: border-color .2s, background .2s; position: relative; }
+        .upload-area:hover, .upload-area.dragover { border-color: #667eea; background: #f0f2ff; }
+        .upload-area input[type="file"] { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+        .upload-area .upload-icon { font-size: 40px; color: #aab0bc; }
+        .upload-area .upload-text { margin-top: 8px; color: #666; font-size: 14px; }
+        .upload-area .upload-hint { margin-top: 4px; color: #999; font-size: 12px; }
+
+        /* Form */
+        .form-row { display: flex; gap: 12px; margin-top: 12px; align-items: center; }
+        .form-row label { font-size: 14px; color: #555; white-space: nowrap; }
+        .form-row input[type="text"] { flex: 1; padding: 8px 12px; border: 1px solid #d0d5dd; border-radius: 6px; font-size: 14px; outline: none; transition: border-color .2s; }
+        .form-row input[type="text"]:focus { border-color: #667eea; }
+
+        /* Buttons */
+        .btn { padding: 8px 20px; border: none; border-radius: 6px; font-size: 14px; cursor: pointer; transition: background .2s, opacity .2s; font-weight: 500; }
+        .btn-primary { background: #667eea; color: #fff; }
+        .btn-primary:hover { background: #5a6fd6; }
+        .btn-primary:disabled { opacity: .5; cursor: not-allowed; }
+        .btn-success { background: #22c55e; color: #fff; }
+        .btn-success:hover { background: #1aa34e; }
+        .btn-success:disabled { background: #a7f3d0; color: #6b7280; cursor: not-allowed; }
+        .btn-sm { padding: 5px 14px; font-size: 12px; }
+
+        /* Status badge */
+        .badge { display: inline-block; padding: 3px 10px; border-radius: 12px; font-size: 12px; font-weight: 500; }
+        .badge-pending { background: #fef3c7; color: #92400e; }
+        .badge-parsing { background: #dbeafe; color: #1e40af; }
+        .badge-success { background: #dcfce7; color: #166534; }
+        .badge-failed { background: #fee2e2; color: #991b1b; }
+
+        /* Table */
+        .file-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+        .file-table th { background: #f8f9fb; text-align: left; padding: 10px 12px; font-weight: 600; color: #555; border-bottom: 2px solid #e5e7eb; }
+        .file-table td { padding: 10px 12px; border-bottom: 1px solid #f0f0f0; vertical-align: middle; }
+        .file-table tr:hover td { background: #fafbff; }
+        .file-size { color: #888; font-size: 12px; }
+
+        /* Modal overlay */
+        .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.4); z-index: 100; justify-content: center; align-items: center; }
+        .modal-overlay.active { display: flex; }
+        .modal { background: #fff; border-radius: 12px; width: 90%; max-width: 640px; max-height: 85vh; overflow-y: auto; box-shadow: 0 8px 32px rgba(0,0,0,.2); }
+        .modal-header { padding: 20px 24px; border-bottom: 1px solid #eee; display: flex; justify-content: space-between; align-items: center; }
+        .modal-header h3 { font-size: 16px; }
+        .modal-close { background: none; border: none; font-size: 22px; cursor: pointer; color: #999; padding: 0 4px; }
+        .modal-close:hover { color: #333; }
+        .modal-body { padding: 24px; }
+
+        /* Result fields */
+        .result-field { margin-bottom: 16px; }
+        .result-label { font-size: 12px; color: #888; text-transform: uppercase; letter-spacing: .5px; margin-bottom: 4px; font-weight: 600; }
+        .result-value { font-size: 14px; color: #333; line-height: 1.6; }
+        .result-value.empty { color: #bbb; font-style: italic; }
+
+        /* Toast */
+        .toast-container { position: fixed; top: 20px; right: 20px; z-index: 200; display: flex; flex-direction: column; gap: 8px; }
+        .toast { padding: 12px 20px; border-radius: 8px; font-size: 14px; color: #fff; box-shadow: 0 4px 12px rgba(0,0,0,.15); animation: slideIn .3s ease; max-width: 360px; }
+        .toast-success { background: #22c55e; }
+        .toast-error { background: #ef4444; }
+        .toast-info { background: #3b82f6; }
+        @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+
+        /* Loading spinner */
+        .spinner { display: inline-block; width: 16px; height: 16px; border: 2px solid rgba(255,255,255,.3); border-top-color: #fff; border-radius: 50%; animation: spin .6s linear infinite; vertical-align: middle; margin-right: 6px; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* Empty state */
+        .empty-state { text-align: center; padding: 40px 20px; color: #aaa; }
+        .empty-state .empty-icon { font-size: 48px; margin-bottom: 12px; }
+        .empty-state p { font-size: 14px; }
+
+        /* Polling indicator */
+        .polling-indicator { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: #667eea; margin-left: 8px; }
+        .polling-indicator .dot { width: 8px; height: 8px; background: #667eea; border-radius: 50%; animation: pulse 1.2s ease-in-out infinite; }
+        @keyframes pulse { 0%, 100% { opacity: .4; } 50% { opacity: 1; } }
+
+        /* Tabs */
+        .tabs { display: flex; gap: 0; margin-bottom: 20px; border-bottom: 2px solid #e5e7eb; }
+        .tab { padding: 10px 20px; cursor: pointer; font-size: 14px; font-weight: 500; color: #888; border-bottom: 2px solid transparent; margin-bottom: -2px; transition: all .2s; }
+        .tab:hover { color: #667eea; }
+        .tab.active { color: #667eea; border-bottom-color: #667eea; }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <h1>AI 教案解析平台</h1>
+    <p>上传教案文件，AI 自动提取结构化信息</p>
+</div>
+
+<div class="container">
+    <!-- Upload Card -->
+    <div class="card">
+        <div class="card-title"><span class="icon">&#10148;</span> 上传教案文件</div>
+        <div class="upload-area" id="uploadArea">
+            <input type="file" id="fileInput" accept=".pdf,.doc,.docx">
+            <div class="upload-icon" id="uploadIcon">&#128230;</div>
+            <div class="upload-text" id="uploadText">点击或拖拽文件到此处上传</div>
+            <div class="upload-hint">支持 PDF、DOC、DOCX 格式，单文件最大 50MB</div>
+        </div>
+        <div class="form-row">
+            <label>上传人：</label>
+            <input type="text" id="uploaderInput" placeholder="留空则为 anonymous">
+            <button class="btn btn-primary" id="uploadBtn" disabled onclick="handleUpload()">上传</button>
+        </div>
+    </div>
+
+    <!-- File List Card -->
+    <div class="card">
+        <div class="card-title"><span class="icon">&#128193;</span> 文件列表</div>
+        <button class="btn btn-primary btn-sm" onclick="loadFiles()" style="margin-bottom:12px;">&#8635; 刷新</button>
+        <div id="fileTableContainer"></div>
+    </div>
+</div>
+
+<!-- Detail Modal -->
+<div class="modal-overlay" id="detailModal">
+    <div class="modal">
+        <div class="modal-header">
+            <h3 id="modalTitle">文件详情</h3>
+            <button class="modal-close" onclick="closeModal()">&times;</button>
+        </div>
+        <div class="modal-body" id="modalBody"></div>
+    </div>
+</div>
+
+<!-- Toast container -->
+<div class="toast-container" id="toastContainer"></div>
+
+<script>
+const API_BASE = 'http://localhost:8080/api/files';
+let selectedFile = null;
+let pollingTimer = null;
+
+// ---- File selection ----
+const fileInput = document.getElementById('fileInput');
+const uploadArea = document.getElementById('uploadArea');
+const uploadBtn = document.getElementById('uploadBtn');
+
+fileInput.addEventListener('change', function() {
+    selectedFile = this.files[0] || null;
+    uploadBtn.disabled = !selectedFile;
+    if (selectedFile) {
+        document.getElementById('uploadIcon').textContent = '&#9989;';
+        document.getElementById('uploadText').textContent = selectedFile.name;
+    } else {
+        document.getElementById('uploadIcon').textContent = '&#128230;';
+        document.getElementById('uploadText').textContent = '点击或拖拽文件到此处上传';
+    }
+});
+
+uploadArea.addEventListener('dragover', function(e) {
+    e.preventDefault();
+    this.classList.add('dragover');
+});
+uploadArea.addEventListener('dragleave', function() {
+    this.classList.remove('dragover');
+});
+uploadArea.addEventListener('drop', function(e) {
+    e.preventDefault();
+    this.classList.remove('dragover');
+    if (e.dataTransfer.files.length > 0) {
+        fileInput.files = e.dataTransfer.files;
+        selectedFile = e.dataTransfer.files[0];
+        uploadBtn.disabled = false;
+        document.getElementById('uploadIcon').textContent = '&#9989;';
+        document.getElementById('uploadText').textContent = selectedFile.name;
+    }
+});
+
+// ---- Upload ----
+async function handleUpload() {
+    if (!selectedFile) return;
+    const ext = selectedFile.name.split('.').pop().toLowerCase();
+    const allowed = ['pdf', 'doc', 'docx'];
+    if (!allowed.includes(ext)) {
+        showToast('不支持的文件类型，仅允许 PDF、DOC、DOCX', 'error');
+        return;
+    }
+    if (selectedFile.size > 50 * 1024 * 1024) {
+        showToast('文件大小超过 50MB 限制', 'error');
+        return;
+    }
+
+    const formData = new FormData();
+    formData.append('file', selectedFile);
+    const uploader = document.getElementById('uploaderInput').value.trim() || 'anonymous';
+    formData.append('uploader', uploader);
+
+    try {
+        const res = await fetch(`${API_BASE}/upload`, { method: 'POST', body: formData });
+        const data = await res.json();
+        if (data.code === 200) {
+            showToast(`上传成功：${selectedFile.name}`, 'success');
+            selectedFile = null;
+            fileInput.value = '';
+            uploadBtn.disabled = true;
+            document.getElementById('uploadIcon').textContent = '&#128230;';
+            document.getElementById('uploadText').textContent = '点击或拖拽文件到此处上传';
+            loadFiles();
+        } else {
+            showToast(data.message || '上传失败', 'error');
+        }
+    } catch (e) {
+        showToast('上传失败：' + e.message, 'error');
+    }
+}
+
+// ---- Load file list ----
+async function loadFiles() {
+    try {
+        const res = await fetch(API_BASE);
+        const data = await res.json();
+        if (data.code === 200 && data.data && data.data.length > 0) {
+            renderFileTable(data.data);
+        } else {
+            renderEmpty();
+        }
+    } catch (e) {
+        document.getElementById('fileTableContainer').innerHTML =
+            '<div class="empty-state"><p>加载失败，请检查后端服务是否启动</p></div>';
+    }
+}
+
+function renderFileTable(files) {
+    let html = `<table class="file-table">
+        <thead><tr>
+            <th>ID</th><th>文件名</th><th>类型</th><th>大小</th><th>上传人</th><th>状态</th><th>上传时间</th><th>操作</th>
+        </tr></thead><tbody>`;
+    files.forEach(f => {
+        const badgeClass = statusBadgeClass(f.status);
+        const sizeStr = formatSize(f.fileSize);
+        const timeStr = f.createTime ? f.createTime.replace('T', ' ') : '-';
+        html += `<tr>
+            <td>${f.id}</td>
+            <td>${escapeHtml(f.fileName)}</td>
+            <td>${(f.fileType || '').toUpperCase()}</td>
+            <td><span class="file-size">${sizeStr}</span></td>
+            <td>${escapeHtml(f.uploader)}</td>
+            <td><span class="badge ${badgeClass}">${statusText(f.status)}</span>${isPolling(f.status) ? '<span class="polling-indicator"><span class="dot"></span>轮询中</span>' : ''}</td>
+            <td><span class="file-size">${timeStr}</span></td>
+            <td>
+                <button class="btn btn-primary btn-sm" onclick="showDetail(${f.id})">详情</button>
+                ${f.status === 'PENDING' ? `<button class="btn btn-success btn-sm btn-parse-trigger" onclick="this.disabled=true;handleParse(${f.id})" style="margin-left:4px;">解析</button>` : ''}
+            </td>
+        </tr>`;
+    });
+    html += '</tbody></table>';
+    document.getElementById('fileTableContainer').innerHTML = html;
+}
+
+function renderEmpty() {
+    document.getElementById('fileTableContainer').innerHTML =
+        '<div class="empty-state"><div class="empty-icon">&#128203;</div><p>暂无文件，请先上传教案</p></div>';
+}
+
+// ---- Parse ----
+async function handleParse(fileId) {
+    // Disable parse button immediately to prevent double-click
+    const parseButtons = document.querySelectorAll('.btn-parse-trigger');
+    parseButtons.forEach(btn => btn.disabled = true);
+    if (pollingTimer) clearInterval(pollingTimer);
+    const uploader = document.getElementById('uploaderInput').value.trim() || 'anonymous';
+    try {
+        const res = await fetch(`${API_BASE}/${fileId}/parse?uploader=${encodeURIComponent(uploader)}`, { method: 'POST' });
+        const data = await res.json();
+        if (data.code === 200) {
+            showToast('解析成功', 'success');
+            loadFiles();
+        } else {
+            showToast(data.message || '解析失败', 'error');
+            loadFiles();
+        }
+    } catch (e) {
+        showToast('解析请求失败：' + e.message, 'error');
+        loadFiles();
+    }
+}
+
+// ---- Detail modal ----
+async function showDetail(fileId) {
+    const modal = document.getElementById('detailModal');
+    const titleEl = document.getElementById('modalTitle');
+    const bodyEl = document.getElementById('modalBody');
+    modal.classList.add('active');
+
+    titleEl.textContent = `文件详情 #${fileId}`;
+    bodyEl.innerHTML = '<p style="text-align:center;color:#999;padding:20px;">加载中...</p>';
+
+    try {
+        // Fetch file info
+        const fileRes = await fetch(`${API_BASE}/${fileId}`);
+        const fileData = await fileRes.json();
+
+        // Fetch parse result
+        let parseData = null;
+        let parseRes = await fetch(`${API_BASE}/${fileId}/parse-result`);
+        let parseJson = await parseRes.json();
+        if (parseJson.code === 200) {
+            parseData = parseJson.data;
+        }
+
+        const f = fileData.data;
+        let html = '';
+
+        // File info
+        html += '<div class="result-field"><div class="result-label">文件名</div><div class="result-value">' + escapeHtml(f.fileName) + '</div></div>';
+        html += '<div class="result-field"><div class="result-label">文件类型</div><div class="result-value">' + (f.fileType || '').toUpperCase() + '</div></div>';
+        html += '<div class="result-field"><div class="result-label">文件大小</div><div class="result-value">' + formatSize(f.fileSize) + '</div></div>';
+        html += '<div class="result-field"><div class="result-label">上传人</div><div class="result-value">' + escapeHtml(f.uploader) + '</div></div>';
+        html += '<div class="result-field"><div class="result-label">状态</div><div class="result-value"><span class="badge ' + statusBadgeClass(f.status) + '">' + statusText(f.status) + '</span></div></div>';
+
+        // Parse result
+        if (parseData) {
+            html += '<hr style="margin:20px 0;border:none;border-top:1px solid #eee;">';
+            html += '<h4 style="font-size:14px;margin-bottom:12px;color:#667eea;">&#9889; AI 解析结果</h4>';
+            html += parseField('教案标题', parseData.title);
+            html += parseField('年级学科', parseData.gradeSubject);
+            html += parseField('教学目标', parseData.teachingObjective);
+            html += parseField('关键词', parseData.keywords);
+            html += parseField('摘要', parseData.summary);
+            html += parseField('模型标识', parseData.modelName);
+            if (parseData.parseDurationMs) {
+                html += '<div class="result-field"><div class="result-label">解析耗时</div><div class="result-value">' + parseData.parseDurationMs + ' ms</div></div>';
+            }
+            if (parseData.failReason) {
+                html += '<div class="result-field"><div class="result-label" style="color:#ef4444;">失败原因</div><div class="result-value" style="color:#ef4444;">' + escapeHtml(parseData.failReason) + '</div></div>';
+            }
+        } else if (f.status === 'PENDING') {
+            html += '<hr style="margin:20px 0;border:none;border-top:1px solid #eee;">';
+            html += '<p style="color:#999;font-size:13px;text-align:center;">尚未开始解析，点击下方按钮触发 AI 解析</p>';
+        }
+
+        bodyEl.innerHTML = html;
+    } catch (e) {
+        bodyEl.innerHTML = '<p style="color:#ef4444;text-align:center;">加载失败：' + escapeHtml(e.message) + '</p>';
+    }
+}
+
+function parseField(label, value) {
+    if (!value) return `<div class="result-field"><div class="result-label">${label}</div><div class="result-value empty">(未提供)</div></div>`;
+    return `<div class="result-field"><div class="result-label">${label}</div><div class="result-value">${escapeHtml(value)}</div></div>`;
+}
+
+function closeModal() {
+    document.getElementById('detailModal').classList.remove('active');
+    if (pollingTimer) { clearInterval(pollingTimer); pollingTimer = null; }
+}
+
+// Close modal on overlay click
+document.getElementById('detailModal').addEventListener('click', function(e) {
+    if (e.target === this) closeModal();
+});
+
+// ---- Toast ----
+function showToast(msg, type) {
+    const container = document.getElementById('toastContainer');
+    const toast = document.createElement('div');
+    toast.className = 'toast toast-' + (type || 'info');
+    toast.textContent = msg;
+    container.appendChild(toast);
+    setTimeout(() => { toast.style.opacity = '0'; setTimeout(() => toast.remove(), 300); }, 3500);
+}
+
+// ---- Helpers ----
+function statusText(s) {
+    const map = { PENDING: '待解析', PARSING: '解析中', SUCCESS: '解析成功', FAILED: '解析失败' };
+    return map[s] || s;
+}
+function statusBadgeClass(s) {
+    const map = { PENDING: 'badge-pending', PARSING: 'badge-parsing', SUCCESS: 'badge-success', FAILED: 'badge-failed' };
+    return map[s] || '';
+}
+function isPolling(s) { return s === 'PARSING'; }
+function formatSize(bytes) {
+    if (!bytes) return '0 B';
+    if (bytes < 1024) return bytes + ' B';
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+    return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+}
+function escapeHtml(str) {
+    if (!str) return '';
+    return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ---- Init ----
+loadFiles();
+</script>
+</body>
+</html>
